@@ -1,0 +1,7 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.noshare.keyboard.SettingsActivity"
+    android:supportsSwitchingToNextInputMethod="true">
+    <subtype android:imeSubtypeLocale="zh_CN" android:languageTag="zh-CN"
+        android:imeSubtypeMode="keyboard" android:isAsciiCapable="true"
+        android:label="@string/subtype" />
+</input-method>

@@ -1,0 +1,291 @@
+package com.noshare.keyboard
+
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.*
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.*
+import android.widget.LinearLayout.LayoutParams as LP
+
+abstract class Page : Activity() {
+    protected val prefs by lazy { Preferences(this) }
+    protected lateinit var p: Palette
+    protected lateinit var body: LinearLayout
+    protected fun label(s: String, size: Int, color: Int = p.ink, strong: Boolean = false) =
+        TextView(this).apply {
+            text = s
+            textSize = size.toFloat()
+            setTextColor(color)
+            if (strong) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+
+    protected fun icon(res: Int, tint: Int) = ImageView(this).apply {
+        setImageResource(res)
+        setColorFilter(tint)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+    }
+
+    protected fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    protected fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    protected fun block(view: View, margin: Int = 16) {
+        body.addView(view, LP(-1, -2).apply { topMargin = dp(margin) })
+    }
+    protected fun textArea(title: String, sub: String) = column().apply {
+        addView(label(title, 17, p.ink, true))
+        addView(label(sub, 13, p.muted).apply { setPadding(0, dp(4), 0, 0) })
+    }
+    protected fun divider() = View(this).apply { setBackgroundColor(p.line) }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+
+        render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (p.dark != prefs.dark) render()
+    }
+
+    @Suppress("DEPRECATION")
+    protected fun render() {
+        p = Palette(prefs.dark)
+        window.statusBarColor = p.page
+        window.navigationBarColor = p.page
+        window.decorView.systemUiVisibility = if (p.dark) 0 else
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        body = column().apply {
+            val pad = dp(maxOf(20, (resources.configuration.screenWidthDp - 540) / 2))
+            setPadding(pad, dp(22), pad, dp(32))
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            if (android.os.Build.VERSION.SDK_INT >= 30) importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        }
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(p.page)
+            isFillViewport = true
+            addView(body)
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                setOnApplyWindowInsetsListener { v, insets ->
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or
+                        WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    insets
+                }
+            }
+        }
+        setContentView(scroll)
+        content()
+    }
+    protected abstract fun content()
+}
+
+class MainActivity : Page() {
+    private val manager by lazy { getSystemService(InputMethodManager::class.java) }
+    private lateinit var status: TextView
+    private lateinit var first: TextView
+    private lateinit var second: TextView
+    private lateinit var hint: TextView
+    private lateinit var test: EditText
+
+    override fun content() {
+        block(row().apply {
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_launcher)
+                background = rounded(p.accent, 14)
+                clipToOutline = true
+            }, dp(54), dp(54))
+            addView(column().apply {
+                setPadding(dp(14), 0, 0, 0)
+                addView(label("禁享输入法", 24, p.ink, true))
+                addView(label("NoShare Keyboard", 14, p.muted))
+            }, LP(0, -2, 1f))
+        }, 4)
+        status = label("", 21, p.onAccent, true)
+        hint = label("", 14, p.onAccent)
+        block(column().apply {
+            background = rounded(p.accent, 22)
+            setPadding(dp(20), dp(20), dp(20), dp(22))
+            addView(row().apply {
+                addView(icon(R.drawable.ic_shield, p.onAccent), dp(20), dp(20))
+                addView(label("  输入法状态", 14, p.onAccent))
+            })
+            addView(status.apply { setPadding(0, dp(16), 0, dp(4)) })
+            addView(hint)
+        }, 26)
+        first = label("1", 16, p.accent, true)
+        second = label("2", 16, p.accent, true)
+        fun step(n: TextView, title: String, sub: String, click: () -> Unit) = row().apply {
+            setPadding(dp(16), dp(18), dp(16), dp(18))
+            background = pressable(p.card, 16)
+            n.gravity = Gravity.CENTER
+            n.background = rounded(p.soft, 18)
+            addView(n, dp(36), dp(36))
+            addView(textArea(title, sub).apply { setPadding(dp(14), 0, 0, 0) }, LP(0, -2, 1f))
+            addView(icon(R.drawable.ic_right, p.muted), dp(20), dp(20))
+            setOnClickListener { click() }
+        }
+        block(column().apply {
+            background = rounded(p.card, 18)
+            addView(step(first, "启用输入法", "在系统设置中开启禁享输入法") {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            })
+            addView(divider(), LP(-1, dp(1)).apply { leftMargin = dp(66) })
+            addView(step(second, "切换输入法", "在系统列表中选择禁享输入法") {
+                manager.showInputMethodPicker()
+            })
+        })
+        block(row().apply {
+            background = pressable(p.card, 18)
+            setPadding(dp(20), dp(19), dp(16), dp(19))
+            addView(icon(R.drawable.ic_settings, p.accent), dp(26), dp(26))
+            addView(label("键盘设置", 17, p.ink, true).apply {
+                setPadding(dp(19), 0, 0, 0)
+            }, LP(0, -2, 1f))
+            addView(icon(R.drawable.ic_right, p.muted), dp(20), dp(20))
+            setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java)) }
+        })
+        block(label("试打区", 15, p.muted, true), 24)
+        test = EditText(this).apply {
+            hint = "试试输入 nihao"
+            setHintTextColor(p.muted)
+            setTextColor(p.ink)
+            textSize = 17f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            isSaveEnabled = false
+            isLongClickable = false
+            background = rounded(p.card, 16)
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+            minLines = 2
+            maxLines = 4
+            gravity = Gravity.TOP
+        }
+        block(test, 10)
+        test.setOnFocusChangeListener { _, focused ->
+            if (focused) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        block(label("仅本地转换拼音，无网络权限。试打内容在离开页面后清空。", 13, p.muted))
+        body.isFocusableInTouchMode = true
+        body.requestFocus()
+        update()
+    }
+
+    private fun update() {
+        val ime = ComponentName(this, NoShareIme::class.java)
+        val enabled = manager.enabledInputMethodList.any { it.component == ime }
+        val active = enabled && Settings.Secure.getString(contentResolver,
+            Settings.Secure.DEFAULT_INPUT_METHOD)?.let(ComponentName::unflattenFromString) == ime
+        first.text = if (enabled) "✓" else "1"
+        second.text = if (active) "✓" else "2"
+        status.text = when {
+            active -> "正在使用禁享输入法"
+            enabled -> "已启用，等待切换"
+            else -> "尚未启用"
+        }
+        hint.text = when {
+            active -> "点击下方试打区，开始输入。"
+            enabled -> "完成第 2 步即可开始输入。"
+            else -> "按下方两步设置你的键盘。"
+        }
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::status.isInitialized) update()
+    }
+    override fun onStop() {
+        test.text.clear()
+        test.clearFocus()
+        body.requestFocus()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onStop()
+    }
+}
+
+class SettingsActivity : Page() {
+    override fun content() {
+        block(row().apply {
+            addView(icon(R.drawable.ic_back, p.ink).apply {
+                contentDescription = "返回"
+                background = pressable(p.card, 24)
+                setOnClickListener { finish() }
+            }, dp(48), dp(48))
+            addView(label("键盘设置", 24, p.ink, true).apply { setPadding(dp(16), 0, 0, 0) })
+        }, 0)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        fun toggle(title: String, enabled: Boolean, save: (Boolean) -> Unit) = row().apply {
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = pressable(p.card, 16)
+            addView(label(title, 17), LP(0, -2, 1f))
+            val control = Switch(context).apply {
+                contentDescription = title
+                isChecked = enabled
+                thumbTintList = ColorStateList(states, intArrayOf(p.accent, p.muted))
+                trackTintList = ColorStateList(states, intArrayOf(p.soft, p.special))
+                setOnCheckedChangeListener { _, value -> save(value) }
+            }
+            addView(control)
+            setOnClickListener { control.toggle() }
+        }
+        block(label("外观与反馈", 15, p.muted, true), 30)
+        block(column().apply {
+            background = rounded(p.card, 18)
+            addView(toggle("深色模式", prefs.dark) { prefs.dark = it; render() })
+            addView(divider(), -1, dp(1))
+            addView(toggle("按键音效", prefs.sound) { prefs.sound = it })
+            addView(divider(), -1, dp(1))
+            addView(toggle("振动反馈", prefs.vibration) { prefs.vibration = it })
+        }, 10)
+        val percent = label("${prefs.height}%", 17, p.accent, true)
+        block(column().apply {
+            background = rounded(p.card, 18)
+            setPadding(dp(18), dp(20), dp(18), dp(18))
+            addView(row().apply {
+                addView(label("键盘高度", 17), LP(0, -2, 1f))
+                addView(percent)
+            })
+            addView(SeekBar(context).apply {
+                contentDescription = "键盘高度"
+                max = 45
+                progress = prefs.height - 80
+                thumbTintList = ColorStateList.valueOf(p.accent)
+                progressTintList = thumbTintList
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar, progress: Int, user: Boolean) {
+                        if (user) {
+                            prefs.height = 80 + progress
+                            percent.text = java.text.NumberFormat.getPercentInstance().format(prefs.height / 100.0)
+                        }
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar) {}
+                    override fun onStopTrackingTouch(bar: SeekBar) {}
+                })
+            }, -1, dp(56))
+            addView(row().apply {
+                addView(label("较低  80%", 13, p.muted), LP(0, -2, 1f))
+                addView(label("125%  较高", 13, p.muted))
+            })
+        })
+        block(label("下次打开键盘时生效。音效和振动也会遵循系统设置。", 14, p.muted))
+        block(label("隐私", 15, p.muted, true), 30)
+        block(column().apply {
+            background = rounded(p.card, 18)
+            setPadding(dp(18), dp(18), dp(18), dp(20))
+            addView(row().apply {
+                addView(icon(R.drawable.ic_shield, p.accent), dp(23), dp(23))
+                addView(label("  输入只属于你", 17, p.accent, true))
+            })
+            addView(label("仅保存上方四项偏好。输入法不联网、不读取剪贴板、不记录输入内容。密码框关闭拼音候选。", 15, p.muted).apply {
+                setPadding(0, dp(12), 0, 0)
+                setLineSpacing(dp(4).toFloat(), 1f)
+            })
+        }, 10)
+    }
+}
