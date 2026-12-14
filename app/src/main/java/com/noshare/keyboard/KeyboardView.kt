@@ -15,7 +15,24 @@ class KeyboardView(
     private val choose: (Candidate) -> Unit
 ) : LinearLayout(context) {
     private val p = Palette(prefs.dark)
+    // This is an IME-owned InputConnection. Its editable lives only in this
+    // keyboard. A remote editor must never receive unfinished Latin spelling.
+    private val composition = android.view.inputmethod.BaseInputConnection(this, true)
+    private val preview = label("", 17, p.accent).apply {
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        setPadding(context.dp(12), 0, context.dp(8), 0)
+        ellipsize = android.text.TextUtils.TruncateAt.START
+        typeface = Typeface.DEFAULT_BOLD
+        background = context.pressable(p.soft, 9)
+        visibility = GONE
+    }
     private val strip = FrameLayout(context)
+    private val expandedList = ListView(context).apply {
+        visibility = GONE
+        divider = null
+        isSaveEnabled = false
+        isVerticalScrollBarEnabled = true
+    }
     private val keys = LinearLayout(context).apply { orientation = VERTICAL }
     private val screen = resources.configuration
     private val compact = screen.screenHeightDp < 500
@@ -53,7 +70,9 @@ class KeyboardView(
         layoutDirection = LAYOUT_DIRECTION_LTR
         setBackgroundColor(p.board)
         setPadding(context.dp(3), 0, context.dp(3), context.dp(5))
+        addView(preview, -1, context.dp(if (compact) 28 else 34))
         addView(strip, -1, context.dp(stripHeight))
+        addView(expandedList, -1, context.dp(4 * unitHeight))
         addView(keys, -1, -2)
         rebuild()
     }
@@ -174,6 +193,71 @@ class KeyboardView(
         refreshStrip()
     }
 
+    private fun hideExpanded() {
+        expandedList.visibility = GONE
+        expandedList.adapter = null
+        keys.visibility = VISIBLE
+    }
+
+    private fun candidate(item: Candidate, first: Boolean) =
+        label(item.text, if (compact) 18 else 20, if (first) p.accent else p.ink).apply {
+            if (first) typeface = Typeface.DEFAULT_BOLD
+            minimumWidth = context.dp(48)
+            val pad = context.dp(11)
+            setPadding(pad, 0, pad, 0)
+            background = context.pressable(Color.TRANSPARENT, 10)
+            bind { choose(item) }
+        }
+
+    // A virtualized list of variable-width rows. Long phrases don't get forced
+    // into a single-character grid cell, and offscreen rows have no live views.
+    private fun expand(items: List<Candidate>) {
+        val space = width.coerceAtLeast(context.dp(120)) - context.dp(12)
+        val measure = label("", if (compact) 18 else 20, p.ink).paint
+        val rows = mutableListOf<MutableList<Candidate>>()
+        var used = 0
+        for (item in items) {
+            val cell = maxOf(context.dp(48), measure.measureText(item.text).toInt() + context.dp(24))
+            if (rows.isEmpty() || used + cell > space) {
+                rows.add(mutableListOf())
+                used = 0
+            }
+            rows.last().add(item)
+            used += cell
+        }
+        expandedList.adapter = object : BaseAdapter() {
+            override fun getCount() = rows.size
+            override fun getItem(index: Int) = rows[index]
+            override fun getItemId(index: Int) = index.toLong()
+            override fun getView(index: Int, recycled: View?, parent: ViewGroup): View {
+                val line = recycled as? LinearLayout ?: LinearLayout(context)
+                line.removeAllViews()
+                for (item in rows[index]) {
+                    val cell = candidate(item, item === items.first())
+                    cell.setSingleLine(false)
+                    cell.maxWidth = space
+                    cell.minHeight = context.dp(stripHeight)
+                    line.addView(cell, -2, -2)
+                }
+                return line
+            }
+        }
+        keys.visibility = GONE
+        expandedList.visibility = VISIBLE
+    }
+
+    private fun setPreview(literal: Candidate?) {
+        val value = literal?.text.orEmpty()
+        if (value != preview.text.toString()) {
+            composition.setComposingText(value, 1)
+            if (value.isEmpty()) composition.finishComposingText()
+            preview.text = composition.editable?.toString().orEmpty()
+        }
+        preview.visibility = if (literal == null) GONE else VISIBLE
+        if (literal == null) preview.setOnClickListener(null)
+        else preview.bind { choose(literal) }
+    }
+
     private var idleLabel: String? = null
     fun refreshStrip() {
         val mode = when {
@@ -184,10 +268,12 @@ class KeyboardView(
             session.chinese -> "中文拼音"
             else -> "English"
         }
-        if (session.raw.isEmpty() && idleLabel == mode) return
+        if (session.raw.isEmpty() && session.suggestions.isEmpty() && idleLabel == mode) return
+        hideExpanded()
+        setPreview(session.literal)
         strip.removeAllViews()
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        if (session.raw.isEmpty()) {
+        if (session.raw.isEmpty() && session.suggestions.isEmpty()) {
             idleLabel = mode
             bar.addView(icon(R.drawable.ic_globe, "切换输入法", p.muted).apply {
                 background = context.pressable(Color.TRANSPARENT, 16)
@@ -204,34 +290,68 @@ class KeyboardView(
         idleLabel = null
         val scroller = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
         scroller.addView(bar, -2, -1)
-        strip.addView(scroller, -1, -1)
-        val pad = context.dp(13)
-        bar.addView(label(session.raw, 16, p.accent).apply {
-            maxWidth = resources.displayMetrics.widthPixels / 3
-            ellipsize = android.text.TextUtils.TruncateAt.START
-            setPadding(pad, 0, pad, 0)
-            background = context.pressable(p.soft, 12)
-            bind { send("literal") }
-        }, -2, context.dp(stripHeight - 6))
+        val controls = LinearLayout(context)
+        controls.addView(scroller, LayoutParams(0, -1, 1f))
+        strip.addView(controls, -1, -1)
+        if (session.suggestions.isNotEmpty()) {
+            session.suggestions.forEach { word ->
+                bar.addView(label(word, 17, p.ink).apply {
+                    setPadding(context.dp(14), 0, context.dp(14), 0)
+                    background = context.pressable(Color.TRANSPARENT, 10)
+                    bind { send("complete:$word") }
+                }, -2, -1)
+            }
+            return
+        }
         val choices = session.choices
+        if (choices.isEmpty()) {
+            bar.addView(label("点击上方拼音输入原文", 13, p.muted).apply {
+                setPadding(context.dp(12), 0, 0, 0)
+            }, -2, -1)
+            return
+        }
         var shown = 0
         fun more() {
-            val end = minOf(choices.size, shown + 10)
+            val end = minOf(choices.size, shown + 12)
             while (shown < end) {
                 val item = choices[shown++]
-                val primary = shown == 1
-                bar.addView(label(item.text, 20, if (primary) p.accent else p.ink).apply {
-                    if (primary) setTypeface(typeface, Typeface.BOLD)
-                    minimumWidth = context.dp(48)
-                    setPadding(pad, 0, pad, 0)
-                    background = context.pressable(Color.TRANSPARENT, 10)
-                    bind { choose(item) }
-                }, -2, -1)
+                bar.addView(candidate(item, shown == 1), -2, -1)
             }
         }
         more()
         scroller.setOnScrollChangeListener { _, x, _, _, _ ->
             if (x + scroller.width + context.dp(160) >= bar.width) more()
+        }
+        if (choices.size > 1) {
+            val heading = label("全部候选 · ${choices.size}", 14, p.muted).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPadding(context.dp(12), 0, 0, 0)
+                visibility = GONE
+            }
+            controls.addView(heading, LayoutParams(0, -1, 1f))
+            val toggle = icon(R.drawable.ic_right, "展开候选词", p.accent).apply {
+                rotation = 90f
+                background = context.pressable(p.soft, 12)
+                bind {
+                    if (expandedList.visibility == VISIBLE) {
+                        hideExpanded()
+                        heading.visibility = GONE
+                        scroller.visibility = VISIBLE
+                        rotation = 90f
+                        contentDescription = "展开候选词"
+                    } else {
+                        expand(choices)
+                        scroller.visibility = GONE
+                        heading.visibility = VISIBLE
+                        rotation = -90f
+                        contentDescription = "收起候选词"
+                    }
+                }
+            }
+            controls.addView(toggle, LayoutParams(context.dp(38), context.dp(34)).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                marginEnd = context.dp(5)
+            })
         }
     }
 }

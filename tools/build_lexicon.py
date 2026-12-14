@@ -22,7 +22,9 @@ for line in source.read_text(encoding='utf8').splitlines():
 # Scale natural log frequencies to fixed point. Human preference floors correct
 # formal written-corpus bias in a phone keyboard, without collecting typing.
 words = {}
-fix = dict(重庆='chong qing',重庆市='chong qing shi',银行='yin hang',
+fix = dict(还行='hai xing',还想='hai xiang',还得='hai dei',还在='hai zai',还需要='hai xu yao',
+           还好吧='hai hao ba',长得='zhang de',长时间='chang shi jian',重新='chong xin',重复='chong fu',
+           重庆='chong qing',重庆市='chong qing shi',银行='yin hang',
            还好='hai hao',还要='hai yao',还有='hai you',还是='hai shi',
            还没='hai mei',还可以='hai ke yi',还不错='hai bu cuo',
            行吗='xing ma',单田芳='shan tian fang',曾国藩='zeng guo fan',
@@ -76,10 +78,29 @@ for code,chars in (x.split(':') for x in """wo:我 ni:你 pin:拼品频聘贫 ci
     for i,c in enumerate(chars):
         if (c,code) in words: words[c,code]=(1490-85*i,'','character')
 
+# Conversation weights supplement the news-heavy unigram corpus. Keep readings
+# for both senses of polyphonic words rather than replacing alternate entries.
+for w in """我的 你的 他的 她的 这个 那个 我们 你们 他们 大家 各位 现在 正在 今天 昨天 明天 好的 谢谢
+不客气 不好意思 辛苦啦 没事 可以的 不用 好吧 好呀 还行 还好 不错 行啊 行吧 可以 没问题 收到 明白
+知道了 再见 晚安 早安 早上好 下午好 晚上好 明天见 新年快乐 生日快乐 在吗 朋友 家人 家里 怎么 什么
+为什么 什么时候 哪里 多少 怎么样 怎么办 真的 是的 不是 一起 一下 一会儿 下次 最近 注意 照顾 安全""".split():
+    put(w,1495,'daily')
+for w in """还没 还在 还可以 还想 还得 还需要 还好吧 好像 你说 他说 她说 我觉得 我想要 我知道了
+你在哪 你在哪里 干嘛 干什么 等会儿 等一等 等我一下 收到了 明白了 知道啦 回头聊 好久不见 能不能 见面
+没有问题 谢谢大家 喜欢你 工作中 忙什么 方便吗 不方便 一路顺风 慢慢来 有时间 到家告诉我 重新 重复 长得
+长时间 了解一下 对不对 好了吗 早点睡 你好呀 你好啊 你好吗 我的朋友 我们一起 我们的 你们的 他们的""".split():
+    put(w,1450,'daily')
+for word, alternatives in {'长大':['zhang da','chang da'], '音乐':['yin yue'], '便宜':['pian yi','bian yi'],
+                           '银行':['yin hang'], '行长':['hang zhang'], '重新':['chong xin'],
+                           '还钱':['huan qian'], '重要':['zhong yao'], '重庆':['chong qing']}.items():
+    for reading in alternatives:
+        put(word,1440,'common',reading.split())
+
 # Flat breadth-first trie. Children of a node are contiguous; a sentinel
 # supplies exclusive end offsets. IDs are stable across dictionary rebuilds.
 nodes=[{}]
 buckets=defaultdict(list)
+completions=defaultdict(list)
 entries=bytearray()
 offsets=[]
 ids=set()
@@ -99,11 +120,16 @@ for (w,full),(score,short,group) in sorted(words.items()):
     for key,post in [(full,idx),(short,-idx)]:
         if not key or (key==full and post<0): continue
         node=0
-        for ch in key:
+        for depth,ch in enumerate(key,1):
             if ch not in nodes[node]:
                 nodes[node][ch]=len(nodes)
                 nodes.append({})
             node=nodes[node][ch]
+            if post>0 and depth<len(full):
+                # Only proper prefixes of FULL spellings enter this posting list.
+                # Do not let a very long phrase crowd out the next likely word.
+                rank=score+round(9*log(1+counts.get(w,0)))-17*(len(full)-depth)-65*max(0,len(w)-2)
+                completions[node].append((max(1,rank),idx))
         buckets[node].append(post)
 queue=[(0,0)]
 tree=bytearray()
@@ -112,9 +138,13 @@ for symbol,node in queue:
     tree.extend(pack('>II',len(queue)<<8|symbol,len(posts)//4))
     queue.extend((ord(ch),child) for ch,child in sorted(nodes[node].items()))
     for post in buckets.get(node,[]):posts.extend(pack('>i',post))
+    # bit 30 marks prefix rows, 12 bits carry rank, 18 bits carry word number.
+    for rank,idx in sorted(completions.get(node,()),reverse=True)[:48]:
+        assert idx < (1<<18) and rank<4096
+        posts.extend(pack('>I',(1<<30)|(rank<<18)|idx))
 tree.extend(pack('>II',len(queue)<<8,len(posts)//4))
 with (assets/'lexicon.bin').open('wb') as f:
-    f.write(pack('>4sIII',b'NSK2',len(nodes),len(posts)//4,len(offsets)))
+    f.write(pack('>4sIII',b'NSK3',len(nodes),len(posts)//4,len(offsets)))
     f.write(tree)
     f.write(posts)
     for v in offsets:f.write(pack('>I',v))
@@ -124,6 +154,7 @@ with (assets/'readings.txt').open('w',encoding='utf8',newline='\n') as f:
         c=chr(cp)
         rs=[s for s in pinyin(c,style=Style.NORMAL,heteronym=True)[0] if re.fullmatch('[a-z]+',s)]
         if rs:f.write(c+' '+' '.join(rs)+'\n')
+print('prefix nodes',len(completions),'prefix hits',sum(min(48,len(v)) for v in completions.values()))
 print('entries',len(words),'unique',len({w for w,py in words}),'nodes',len(nodes),'postings',len(posts)//4)
 print(Counter(v[2] for v in words.values()))
 print('single',len({w for w,py in words if len(w)==1}))

@@ -118,6 +118,12 @@ class NoShareIme : InputMethodService() {
     }
 
     private fun handle(key: String) {
+        if (key.startsWith("complete:")) {
+            commit(session.completeEnglish(key.substringAfter(':')))
+            keyboard?.refreshStrip()
+            return
+        }
+        if (key.length != 1 || key[0] !in 'a'..'z') session.resetEnglish()
         when (key) {
             "delete" -> if (!session.backspace()) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             "space" -> {
@@ -131,7 +137,6 @@ class NoShareIme : InputMethodService() {
                     currentInputConnection?.performEditorAction(action) == true -> Unit
                 else -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
             }
-            "literal" -> commit(session.flush(literal = true))
             "shift" -> commit(session.shift())
             "lang" -> {
                 commit(session.switchLanguage())

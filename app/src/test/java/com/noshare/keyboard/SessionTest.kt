@@ -22,19 +22,20 @@ class SessionTest {
         }
     }
 
-    @Test fun compoundAndPartialSelection() {
+    @Test fun compoundAndLeadingSelectionClearsPreview() {
         type("nihaozhongguo")
         assertEquals("你好中国", s.choices.first().text)
         assertEquals("你好", s.select(s.choices.first { it.text == "你好" }))
-        assertEquals("zhongguo", s.raw)
-        assertEquals("中国", s.flush())
+        assertEquals("", s.raw)
+        assertEquals("", s.flush())
     }
 
     @Test fun alternateAndDelete() {
         type("nihaox")
         assertTrue(s.backspace())
         assertEquals("你", s.select(s.choices.first { it.text == "你" }))
-        assertEquals("hao", s.raw)
+        assertEquals("", s.raw)
+        type("hao")
         assertEquals("号", s.select(s.choices.first { it.text == "号" }))
         assertFalse(s.backspace())
     }
