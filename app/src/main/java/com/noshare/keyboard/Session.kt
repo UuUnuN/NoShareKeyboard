@@ -2,15 +2,17 @@ package com.noshare.keyboard
 
 enum class Panel { LETTERS, NUMBERS, SYMBOLS }
 
-class Session(private var dictionary: Dictionary? = null) {
+class Session(private var dictionary: Dictionary? = null, private var englishWords: EnglishWords? = null) {
     private var privateMode = false
-    private val englishWords by lazy { EnglishWords() }
+    private var allowEnglish = true
+    private var overflow = 0
     private var englishPrefix = ""
     var suggestions = emptyList<String>()
         private set
 
     fun resetEnglish() {
         englishPrefix = ""
+        overflow = 0
         suggestions = emptyList()
     }
 
@@ -21,9 +23,19 @@ class Session(private var dictionary: Dictionary? = null) {
         return suffix
     }
 
-    fun attach(index: Dictionary) {
+    private fun refreshEnglish() {
+        suggestions = if (englishPrefix.isEmpty() || overflow > 0 || !allowEnglish) emptyList()
+        else {
+            val user = dictionary?.personal?.englishStartingWith(englishPrefix.first()).orEmpty()
+            englishWords?.suggestions(englishPrefix, user).orEmpty()
+        }
+    }
+
+    fun attach(index: Dictionary, words: EnglishWords? = englishWords) {
         dictionary = index
+        englishWords = words
         update(raw)
+        refreshEnglish()
     }
 
     fun learn(choice: Candidate) {
@@ -44,8 +56,10 @@ class Session(private var dictionary: Dictionary? = null) {
     var choices: List<Candidate> = emptyList()
         private set
 
-    fun start(secure: Boolean, numeric: Boolean, english: Boolean, noLearning: Boolean = false) {
+    fun start(secure: Boolean, numeric: Boolean, english: Boolean, noLearning: Boolean = false,
+              builtInDemo: Boolean = false) {
         privateMode = secure || noLearning
+        allowEnglish = !secure && (!noLearning || builtInDemo)
         clear()
         password = secure
         chinese = !(secure || numeric || english)
@@ -70,9 +84,9 @@ class Session(private var dictionary: Dictionary? = null) {
             return ""
         }
         val direct = if (upper) key.uppercase() else key
-        if (!chinese && !privateMode && !upper && panel == Panel.LETTERS) {
-            if (englishPrefix.length < 24) englishPrefix += direct
-            suggestions = englishWords.suggestions(englishPrefix)
+        if (!chinese && allowEnglish && panel == Panel.LETTERS) {
+            if (englishPrefix.length < 32) englishPrefix += direct else overflow++
+            refreshEnglish()
         }
         return direct
     }
@@ -84,7 +98,14 @@ class Session(private var dictionary: Dictionary? = null) {
     }
 
     fun backspace(): Boolean {
-        if (raw.isEmpty()) return false
+        if (raw.isEmpty()) {
+            // English letters have already been committed. Update local hints
+            // but still send the delete key to the target editor.
+            if (overflow > 0) overflow--
+            else if (englishPrefix.isNotEmpty()) englishPrefix = englishPrefix.dropLast(1)
+            refreshEnglish()
+            return false
+        }
         update(raw.dropLast(1))
         return true
     }
@@ -97,7 +118,7 @@ class Session(private var dictionary: Dictionary? = null) {
 
     fun shift(): String {
         upper = !upper
-        return flush(literal = true)
+        return if (chinese) flush(literal = true) else ""
     }
 
     fun switchLanguage(): String {

@@ -73,7 +73,7 @@ class PredictionTest {
     }
 
     @Test fun directEnglishAndPrivateFields() {
-        val session = Session(engine)
+        val session = Session(engine, EnglishWords(File("src/main/assets/english.bin").inputStream()))
         session.switchLanguage()
         for (s in listOf("h","e","l")) assertEquals(s,session.letter(s))
         assertTrue(session.choices.isEmpty())

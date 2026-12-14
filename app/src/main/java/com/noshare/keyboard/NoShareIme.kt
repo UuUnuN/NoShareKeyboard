@@ -19,8 +19,9 @@ class NoShareIme : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        LocalLexicon.get(this).ready {
-            session.attach(it)
+        val lexicon = LocalLexicon.get(this)
+        lexicon.ready {
+            session.attach(it, lexicon.english)
             keyboard?.refreshStrip()
         }
     }
@@ -58,7 +59,8 @@ class NoShareIme : InputMethodService() {
                 InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI))
         rememberLanguage = !password && !numbers && !ascii
         session.start(password, numbers, ascii || !preferChinese,
-            attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+            attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
+            builtInDemo = attribute.packageName == packageName && attribute.privateImeOptions == "noshare.trial")
         action = if (attribute.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0)
             EditorInfo.IME_ACTION_NONE else attribute.imeOptions and EditorInfo.IME_MASK_ACTION
     }
@@ -123,7 +125,8 @@ class NoShareIme : InputMethodService() {
             keyboard?.refreshStrip()
             return
         }
-        if (key.length != 1 || key[0] !in 'a'..'z') session.resetEnglish()
+        if (key != "delete" && key != "shift" && (key.length != 1 || key[0] !in 'a'..'z'))
+            session.resetEnglish()
         when (key) {
             "delete" -> if (!session.backspace()) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             "space" -> {

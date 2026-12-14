@@ -153,12 +153,13 @@ class MainActivity : Page() {
         })
         block(label("试打区", 15, p.muted, true), 24)
         test = EditText(this).apply {
-            hint = "试试输入 nihao"
+            hint = "输入 nihao，或切换英文输入 hel"
             setHintTextColor(p.muted)
             setTextColor(p.ink)
             textSize = 17f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            privateImeOptions = "noshare.trial"
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             isSaveEnabled = false
             isLongClickable = false

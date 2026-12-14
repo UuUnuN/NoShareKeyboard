@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">禁享输入法</string>
     <string name="subtype">中文拼音 / English</string>
-    <string name="invalid_word" translatable="false">请检查汉字和拼音，每字一个音节，ü 可写成 v。</string>
+    <string name="invalid_word" translatable="false">请检查词语和拼音。英文只填字母，拼音栏留空。</string>
     <string name="duplicate_word" translatable="false">这个词和读音已经添加过了。</string>
     <string name="limit_words" translatable="false">已达到 500 个自定义词，请先删除不需要的词。</string>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">

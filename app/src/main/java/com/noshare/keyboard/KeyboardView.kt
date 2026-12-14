@@ -200,13 +200,15 @@ class KeyboardView(
     }
 
     private fun candidate(item: Candidate, first: Boolean) =
-        label(item.text, if (compact) 18 else 20, if (first) p.accent else p.ink).apply {
+        label(item.text, if (item.match == Match.ENGLISH) 17 else if (compact) 18 else 20, if (first) p.accent else p.ink).apply {
             if (first) typeface = Typeface.DEFAULT_BOLD
             minimumWidth = context.dp(48)
             val pad = context.dp(11)
             setPadding(pad, 0, pad, 0)
             background = context.pressable(Color.TRANSPARENT, 10)
-            bind { choose(item) }
+            bind {
+                if (item.match == Match.ENGLISH) send("complete:" + item.text) else choose(item)
+            }
         }
 
     // A virtualized list of variable-width rows. Long phrases don't get forced
@@ -293,17 +295,9 @@ class KeyboardView(
         val controls = LinearLayout(context)
         controls.addView(scroller, LayoutParams(0, -1, 1f))
         strip.addView(controls, -1, -1)
-        if (session.suggestions.isNotEmpty()) {
-            session.suggestions.forEach { word ->
-                bar.addView(label(word, 17, p.ink).apply {
-                    setPadding(context.dp(14), 0, context.dp(14), 0)
-                    background = context.pressable(Color.TRANSPARENT, 10)
-                    bind { send("complete:$word") }
-                }, -2, -1)
-            }
-            return
-        }
-        val choices = session.choices
+        val choices = if (session.suggestions.isNotEmpty())
+            session.suggestions.map { Candidate(it, 0, match = Match.ENGLISH) }
+        else session.choices
         if (choices.isEmpty()) {
             bar.addView(label("点击上方拼音输入原文", 13, p.muted).apply {
                 setPadding(context.dp(12), 0, 0, 0)

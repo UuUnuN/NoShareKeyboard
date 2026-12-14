@@ -4,9 +4,10 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import kotlin.math.ln
 
-enum class Match { FULL, PREFIX, INITIALS, SENTENCE, LEADING, LITERAL }
+enum class Match { FULL, PREFIX, INITIALS, SENTENCE, LEADING, LITERAL, ENGLISH }
 data class Candidate(val text: String, val consumed: Int, val id: Long = 0, val match: Match = Match.FULL)
 data class CustomWord(val id: Long, val text: String, val syllables: List<String>) {
+    val english = text.first().lowercaseChar() in 'a'..'z'
     val full = syllables.joinToString("")
     val initials = syllables.joinToString("") { it.take(1) }
 }
@@ -17,19 +18,25 @@ class Personal {
     private val custom = linkedMapOf<Long, CustomWord>()
     val words: Map<Long, CustomWord> get() = custom
     private val byInitial = mutableMapOf<Char, MutableList<CustomWord>>()
+    private val latin = mutableMapOf<Char, MutableList<CustomWord>>()
+    fun englishStartingWith(ch: Char) = latin[ch.lowercaseChar()].orEmpty()
     fun insert(word: CustomWord) {
         custom[word.id] = word
-        byInitial.getOrPut(word.full.first()) { mutableListOf() }.add(word)
+        if (word.english) {
+            latin.getOrPut(word.text.first().lowercaseChar()) { mutableListOf() }.add(0, word)
+        } else byInitial.getOrPut(word.full.first()) { mutableListOf() }.add(word)
     }
     fun startingWith(ch: Char) = byInitial[ch].orEmpty()
     fun remove(id: Long?) {
         if (id == null) {
             custom.clear()
             byInitial.clear()
+            latin.clear()
             counts.keys.removeAll { it < 0 }
         } else {
             val word = custom.remove(id) ?: return
-            byInitial[word.full.first()]?.remove(word)
+            if (word.english) latin[word.text.first().lowercaseChar()]?.remove(word)
+            else byInitial[word.full.first()]?.remove(word)
             counts.remove(id)
         }
     }

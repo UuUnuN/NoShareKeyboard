@@ -30,6 +30,8 @@ class LocalLexicon private constructor(private val app: android.app.Application)
     private val db get() = database.writableDatabase
     private val settings = app.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
     private var index: Dictionary? = null
+    lateinit var english: EnglishWords
+        private set
     private val callbacks = mutableListOf<(Dictionary) -> Unit>()
     private val profile get() = checkNotNull(index).personal
     private val readings by lazy { Readings(app.assets.open("readings.txt").reader()) }
@@ -41,6 +43,7 @@ class LocalLexicon private constructor(private val app: android.app.Application)
     init {
         worker.execute {
             val dict = Dictionary(app.assets.open("lexicon.bin"))
+            english = EnglishWords(app.assets.open("english.bin"))
             val personal = dict.personal
             personal.enabled = settings.getBoolean("learn", false)
             try {

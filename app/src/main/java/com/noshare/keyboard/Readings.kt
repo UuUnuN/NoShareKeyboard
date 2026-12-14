@@ -18,6 +18,8 @@ class Readings(input: Reader) {
 
     /** Optional spelling. Explicit syllable boundaries also permit dialectal names. */
     fun resolve(word: String, spelling: String): List<String>? {
+        if (word.length in 2..32 && word.all { it in 'a'..'z' || it in 'A'..'Z' })
+            return if (spelling.isBlank()) listOf(word.lowercase()) else null
         if (word.length !in 1..12 || word.any { it !in '一'..'鿿' }) return null
         val code = spelling.trim().lowercase().replace('ü', 'v').replace('’', ' ')
             .replace('\'', ' ').replace(Regex("\\s+"), " ")

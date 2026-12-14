@@ -58,7 +58,7 @@ class LexiconActivity : Page() {
         setSingleLine()
         textSize = 16f
         isSaveEnabled = false
-        filters = arrayOf(InputFilter.LengthFilter(if (latin) 60 else 12))
+        filters = arrayOf(InputFilter.LengthFilter(if (latin) 60 else 32))
         background = rounded(p.page, 12)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         minHeight = dp(50)
@@ -79,6 +79,7 @@ class LexiconActivity : Page() {
             block(label("正在加载本地词库…", 15, p.muted))
             return
         }
+        block(label("已内置中文和英文词库，英文共 ${store.english.size} 个词条。", 14, p.muted))
         val count = label("", 13, p.muted)
         fun caption() {
             count.text = if (data.enabled) "已开启 · 已学习 ${data.counts.size} 个词条"
@@ -104,7 +105,7 @@ class LexiconActivity : Page() {
                 setOnClickListener { switch.toggle() }
             })
             addView(count)
-            addView(label("点选或按空格选词时，只累计词条编号和次数。组合整句、密码框和禁止学习的输入框不计入。", 14, p.muted).apply {
+            addView(label("仅累计中文选词的编号和次数。英文补全不学习。组合整句、密码框和禁止学习的输入框不计入。", 14, p.muted).apply {
                 setPadding(0, dp(10), 0, dp(14))
                 setLineSpacing(dp(2).toFloat(), 1f)
             })
@@ -116,9 +117,9 @@ class LexiconActivity : Page() {
         }, 22)
 
         block(label("添加自定义词", 16, p.ink, true), 22)
-        val word = field("词语，例如 青云社", false)
-        val spelling = field("拼音可留空，例如 qing yun she", true)
-        val feedback = label("支持 1 至 12 个汉字。多音字可用空格指定读音。", 13, p.muted)
+        val word = field("中文词语或英文单词", false)
+        val spelling = field("中文拼音可选，英文请留空", true)
+        val feedback = label("中文支持 1 至 12 个汉字，英文支持 2 至 32 个字母。", 13, p.muted)
         val button = action("添加到本机词库", true) {
             val w = word.text.toString().trim()
             val py = spelling.text.toString()
@@ -126,7 +127,7 @@ class LexiconActivity : Page() {
                 if (isDestroyed || isFinishing) return@resolve
                 when {
                     parts == null -> feedback.setText(R.string.invalid_word)
-                    data.words.values.any { it.text == w && it.syllables == parts } ->
+                    data.words.values.any { it.text.equals(w, ignoreCase = true) && it.syllables == parts } ->
                         feedback.setText(R.string.duplicate_word)
                     data.words.size >= 500 -> feedback.setText(R.string.limit_words)
                     else -> {
@@ -158,15 +159,15 @@ class LexiconActivity : Page() {
                 }
             })
         }, 18)
-        if (items.isEmpty()) block(label("添加后可用全拼或首字母简拼输入。", 14, p.muted), 8)
+        if (items.isEmpty()) block(label("中文支持全拼和简拼，英文按开头字母补全。", 14, p.muted), 8)
         items.drop(page * 20).take(20).forEach { item ->
             block(row().apply {
                 background = rounded(p.card, 16)
                 setPadding(dp(16), dp(12), dp(12), dp(12))
-                addView(textArea(item.text, item.syllables.joinToString(" ") + "  ·  " + item.initials),
+                addView(textArea(item.text, if (item.english) "英文 · 单词补全" else item.syllables.joinToString(" ") + "  ·  " + item.initials),
                     LP(0, -2, 1f))
                 addView(action("删除") {
-                    confirm("删除此词？", "该词的自定义读音和学习次数也会删除。") {
+                    confirm("删除此词？", "将从本机词库移除此词及其相关数据。") {
                         store.remove(item.id) { complete("已删除自定义词") }
                     }
                 })
