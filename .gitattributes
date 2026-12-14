@@ -1,0 +1,2 @@
+app/src/main/assets/wanxiang/*.table.bin filter=lfs diff=lfs merge=lfs -text
+app/src/main/assets/wanxiang/*.gram filter=lfs diff=lfs merge=lfs -text

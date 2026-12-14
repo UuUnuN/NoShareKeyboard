@@ -30,8 +30,24 @@ class LocalLexicon private constructor(private val app: android.app.Application)
     private val db get() = database.writableDatabase
     private val settings = app.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
     private var index: Dictionary? = null
+    lateinit var next: CodeIndex
+        private set
     lateinit var english: EnglishWords
         private set
+    private val codes = mutableMapOf<Mode, CodeIndex>()
+    private var generation = 0
+    fun layout(mode: Mode, done: (CodeIndex?) -> Unit) {
+        val stamp = ++generation
+        if (mode == Mode.PINYIN || mode in codes) return done(codes[mode])
+        worker.execute {
+            val index = CodeIndex(app.assets.open("${mode.asset}.idx"))
+            main.post {
+                codes[mode] = index
+                if (stamp == generation) done(index)
+            }
+        }
+    }
+
     private val callbacks = mutableListOf<(Dictionary) -> Unit>()
     private val profile get() = checkNotNull(index).personal
     private val readings by lazy { Readings(app.assets.open("readings.txt").reader()) }
@@ -43,6 +59,7 @@ class LocalLexicon private constructor(private val app: android.app.Application)
     init {
         worker.execute {
             val dict = Dictionary(app.assets.open("lexicon.bin"))
+            next = CodeIndex(app.assets.open("next.idx"))
             english = EnglishWords(app.assets.open("english.bin"))
             val personal = dict.personal
             personal.enabled = settings.getBoolean("learn", false)
@@ -82,6 +99,13 @@ class LocalLexicon private constructor(private val app: android.app.Application)
         settings.edit().putBoolean("learn", value).apply()
     }
 
+    fun pronounce(text: String, done: (String) -> Unit) {
+        worker.execute {
+            val value = readings.describe(text)
+            main.post { done(value) }
+        }
+    }
+
     fun resolve(text: String, py: String, result: (List<String>?) -> Unit) {
         worker.execute {
             val parts = readings.resolve(text, py)
@@ -106,6 +130,32 @@ class LocalLexicon private constructor(private val app: android.app.Application)
                 if (id < 0) profile.insert(CustomWord(id, text, py))
                 done()
             }
+        }
+    }
+
+    fun importWords(values:List<Pair<String,String>>,done:(Int)->Unit) {
+        val known = profile.words.values.map { it.text.lowercase() to it.syllables }.toSet()
+        worker.execute {
+            val valid=values.map { (text,code) ->
+                val parts=readings.resolve(text,code)
+                if(parts==null) { main.post { done(-1) }; return@execute }
+                text to parts
+            }.distinctBy { it.first.lowercase() to it.second }.filterNot { it.first.lowercase() to it.second in known }
+            if (valid.size+known.size>500) { main.post { done(-1) };return@execute }
+            val result=mutableListOf<CustomWord>()
+            try {
+                val sql=db
+                sql.beginTransaction()
+                try {
+                    for ((w,py) in valid) {
+                        val row=ContentValues().apply { put("word",w);put("py",py.joinToString(" ")) }
+                        val id=sql.insertWithOnConflict("custom",null,row,SQLiteDatabase.CONFLICT_IGNORE)
+                        if(id>0) result.add(CustomWord(-id,w,py))
+                    }
+                    sql.setTransactionSuccessful()
+                } finally { sql.endTransaction() }
+                main.post { result.forEach(profile::insert);done(result.size) }
+            } catch (_: android.database.SQLException) { main.post { done(-1) } }
         }
     }
 

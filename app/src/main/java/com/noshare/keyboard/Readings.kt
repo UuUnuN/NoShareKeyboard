@@ -16,6 +16,10 @@ class Readings(input: Reader) {
         }
     }
 
+    fun describe(text: String) = text.take(12).mapNotNull { c ->
+        readings.getOrNull(c.code-0x4e00)?.let { "$c  $it" }
+    }.joinToString("\n")
+
     /** Optional spelling. Explicit syllable boundaries also permit dialectal names. */
     fun resolve(word: String, spelling: String): List<String>? {
         if (word.length in 2..32 && word.all { it in 'a'..'z' || it in 'A'..'Z' })

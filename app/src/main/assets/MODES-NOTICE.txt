@@ -1,0 +1,9 @@
+NoShare Keyboard · alternate layouts
+The following two independently compiled dictionary data files are distributed under LGPL-3.0 (see LGPL-3.txt and GPL-3.txt). Source tables and the corresponding indexing code are in the accompanying full source archive (tools/tables and tools/modes.py). Modified for NoShare Keyboard 0.5.0, 2026-12-14: filtered and reordered entries, retained frequency-ranked code prefixes. You may modify and rebuild the dictionaries, and reverse engineer for debugging your modifications.
+
+wubi.idx: https://github.com/rime/rime-wubi (wubi86.dict.yaml)
+Original author Wozy, Chen Xing, Yu Yuwei and Gong Chen.
+stroke.idx: https://github.com/rime/rime-stroke (stroke.dict.yaml)
+四季的風、雪齋、Kunki Chou、宋天。主表源自行政院國家發展委員會 CNS11643 (http://www.cns11643.gov.tw)，附表北大中文論壇，孙海峰、徐孟罗、唐捺之、谢振斌等。
+radical.idx: Unicode 17.0 Unihan kRSUnicode, https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip. See UNICODE-LICENSE.txt.
+t9.idx and fly.idx are generated from NoShare Keyboard's pinyin word list. See NOTICE.txt.

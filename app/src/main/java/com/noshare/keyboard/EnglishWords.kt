@@ -52,6 +52,39 @@ class EnglishWords(input: InputStream) {
         return intArrayOf()
     }
 
+    fun corrections(input: String): List<String> {
+        val code = input.lowercase()
+        if (code.length !in 3..20 || code.any { it !in 'a'..'z' }) return emptyList()
+        fun rank(word: String): Int? {
+            val pos = bound(word, false)-1
+            if (pos < 0) return null
+            val start = pool + offset(pos)
+            if (start+word.length >= bytes.size || bytes[start+word.length].toInt()!=0) return null
+            return if (word.indices.all { bytes[start+it].toInt()==word[it].code }) offset(pos) else null
+        }
+        if (rank(code)!=null) return emptyList()
+        val hits = mutableMapOf<String,Int>()
+        fun tryWord(value: String, priority: Int=0) {
+            rank(value)?.let { hits.putIfAbsent(value, it+priority) }
+        }
+        for (i in 0 until code.lastIndex)
+            tryWord(code.replaceRange(i,i+2,code.substring(i,i+2).reversed()))
+        for (i in 0..code.length) {
+            if (i<code.length) tryWord(code.removeRange(i,i+1),30000)
+            for (c in 'a'..'z') {
+                tryWord(code.replaceRange(i,i,c.toString()),30000)
+                if (i<code.length) tryWord(code.replaceRange(i,i+1,c.toString()),60000)
+            }
+        }
+        return hits.keys.sortedBy { hits[it] }.take(4).map {
+            when {
+                input.all(Char::isUpperCase) -> it.uppercase()
+                input.first().isUpperCase() -> it.replaceFirstChar(Char::uppercase)
+                else -> it
+            }
+        }
+    }
+
     fun suggestions(prefix: String, custom: List<CustomWord> = emptyList()): List<String> {
         if (prefix.length !in 1..31 || prefix.any { it !in 'a'..'z' && it !in 'A'..'Z' }) return emptyList()
         val key = prefix.lowercase()

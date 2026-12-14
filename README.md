@@ -1,97 +1,92 @@
-# 禁享输入法 · NoShare Keyboard 0.4.0
+# 禁享输入法 · NoShare Keyboard
 
-Kotlin 原生 Android 输入法，包名 `com.noshare.keyboard`，最低 Android 10（API 29），目标 API 35。词库、拼音索引和读音表均随 APK 安装。
+Android 10 及以上的离线输入法。用 Kotlin 和 Android 原生 `InputMethodService` 实现，中文支持万象拼音、小鹤双拼、九宫格、五笔 86 和笔画。安装包自带词库和语法模型，无需联网激活。
 
-## 本版变化
+**[下载 v0.5.0 APK](https://github.com/UuUnuN/NoShareKeyboard/releases/download/v0.5.0/NoShareKeyboard-0.5.0.apk)**　·　[完整源码包](https://github.com/UuUnuN/NoShareKeyboard/releases/download/v0.5.0/NoShareKeyboard-0.5.0-source.zip)　·　[更新日志](CHANGELOG.md)　·　[功能对照与实测](docs/FEATURES.md)　·　[隐私说明](PRIVACY.md)
 
-已内置 82,853 个英文词条。点击「中」切换到英文，输入第一个字母就能看到本机推荐。可横向滑动，或点右侧箭头展开最多 12 个候选。按键直接上屏，点词只追加尚未输入的后缀，不会替换前文。保留用户已键入的大小写，连续大写时补全大写后缀。按退格后会重新匹配。输入空格、标点、切换键盘或结束输入时清空当前英文前缀。
+> **安装前请留出空间。** 测试版 APK 约 393 MB。首次启用万象还会在应用私有目录展开约 456 MB 资源。校验期间可以继续用基础拼音。关闭万象不会自动删除这些文件。
 
-| 输入 | 示例首选 |
+<p align="center">
+  <img src="docs/v05/rime.png" width="30%" alt="输入连续拼音，首选为我想去北京">
+  <img src="docs/v05/layouts.png" width="30%" alt="布局与快捷工具面板">
+  <img src="docs/v05/t9.png" width="30%" alt="九宫格输入 64426 得到你好">
+</p>
+
+## 安装和启用
+
+1. 在 [Releases](https://github.com/UuUnuN/NoShareKeyboard/releases) 下载以 `.apk` 结尾的附件。需要校验时，和同一版本的 `SHA256SUMS` 文件比对。
+2. 安装并打开「禁享输入法」。点击「启用输入法」，在 Android 系统设置中开启它。
+3. 返回首页，点「切换输入法」，选择「禁享输入法」。在试打区输入 `nihao`，点「你好」或按空格确认。
+4. 在「键盘设置 → 中文输入引擎」查看万象加载状态。设备存储不足或想使用基础拼音时，可关闭该开关。
+
+当前提供的是测试证书签名的 prototype 包。v0.5.0 与本项目 v0.4.0 签名一致。自编译包的证书通常不同，切换签名前请先备份需要的自定义词和设置。卸载会清除本地应用数据，备份不含快捷短语和学习次数。
+
+## 常用操作
+
+| 目的 | 操作 |
 | --- | --- |
-| Hel | Hello |
-| wor | world |
-| keyb | keyboard |
-| priv | privacy |
-| algor | algorithm |
-| techn | technology |
-| ANDR | ANDROID |
+| 换中文布局 | 点工具栏键盘图标。长按同一图标打开系统输入法选择器 |
+| 输入汉字 | 全拼 `nihao`、简拼 `nh`、小鹤 `nihc`、九宫格 `64426` 都可以输入「你好」 |
+| 选词或改拼音 | 横向滑动候选或点箭头展开。点 × 清空本次编码，点编码提交原文，长按汉字候选查看读音 |
+| 输入英文 | 点中/英键。默认直接输入，点补全词只追加后缀。开启拼写辅助后先预编辑，按空格保留原拼写 |
+| 移动光标 | 按住空格横滑，松手不会插入空格。设置中可选上下滑动 |
+| 编辑文字 | 点光标图标，使用逐词移动、扩选、复制、粘贴、撤销。可用操作取决于目标编辑器 |
+| 快速输入 | 长按字母输入键帽上的数字或符号，长按 123 打开大号数字键盘，长按逗号或句号输入成对符号 |
+| 常用短语和表情 | 点书本管理短语，点笑脸选 Emoji，长按表情收藏。空闲时长按回车打开工具 |
+| 备份 | 在设置中分别导出设置、自定义词库。文件是明文 JSON，请选择可信的本地目录 |
 
-[英文输入](docs/english.png) · [展开候选](docs/english-expanded.png) · [英文自定义词](docs/english-custom.png)
+更多示例见[模拟器截图](docs/v05)和[历版验收记录](docs/验收记录.md)。
 
-## 拼音操作
+## 离线与隐私
 
-[v0.3.0 逐项验收记录](docs/验收记录.md) · [单字母](docs/acceptance/w.png) · [前缀补全](docs/acceptance/wom.png) · [展开候选](docs/acceptance/expanded.png)
+- v0.5.0 的 APK 没有声明应用权限，包括网络权限。输入法服务由 Android 的 `BIND_INPUT_METHOD` 保护。
+- 未确认的拼音留在键盘内。确认后通过系统输入接口交给当前应用。键盘不主动读取剪贴板，不保存聊天原文。
+- 本地词频学习默认关闭。用户开启后，仅为可学习的候选累计编号和次数。系统标记的密码框关闭拼音和学习。详见[数据处理边界](PRIVACY.md)。
 
-输入中文时，上方浅绿色预编辑区只显示原拼音，下方候选栏只显示汉字。单击预编辑区可提交字母原文，单击候选直接提交中文。即使词库尚在初始化或尚无匹配，也能查看与提交原文。上屏后整段拼音清空，包括点选较短的候选时。退格先编辑拼音，无拼音时才删除目标应用中的文字。点击右侧箭头可展开或收起候选面板。
+## 从源码构建
 
-键盘使用自己的 Android BaseInputConnection，通过 setComposingText() 在本机内存维护预编辑区。未确认拼音不会传入目标编辑器。选词、提交原文及直接英文输入通过目标应用的 InputConnection.commitText() 执行。
+项目包名为 `com.noshare.keyboard`。使用 Android SDK Platform 35、Build Tools 34.0.0 和 JDK 17 或 21。Gradle Wrapper 8.9、AGP 8.7.3、Kotlin 2.1.0。已包含 arm64-v8a、armeabi-v7a、x86、x86_64 的 JNI 库。
 
-英文和拼音使用独立索引。英文仅根据在本键盘输入的当前单词推荐，不读取光标前后文字，不保存英文输入或学习英文词频。密码框及其他应用声明禁学的输入框不提供英文补全。首页试打区允许预览英文补全，仍禁用学习。
+**最简单的方式**是下载上方的完整源码包，解压后用 Android Studio 打开含 `settings.gradle.kts` 的目录。GitHub 自动生成的 Source code 压缩包可能只带大文件指针。
 
-## 快速试用
+使用 Git 克隆时，先安装 [Git LFS](https://git-lfs.com/)。
 
-1. 安装 APK，打开「禁享输入法」。在英文系统上应用列表显示 NoShare Keyboard。
-2. 点击「启用输入法」，在系统管理键盘页面开启禁享输入法。返回首页，点击「切换输入法」并选择它。
-3. 在首页试打区输入下表中的拼音，点候选或按空格提交。试打区禁用学习，聚焦后窗口防截屏，离开时清空。若要体验动态排序，请在允许学习的普通编辑框里使用非敏感测试词。
-4. 点击首页「键盘设置」或键盘右上角的设置图标，进入「本地词库」。可选择开启本地学习，也可单独使用自定义词。
-
-| 输入 | 预期候选 |
-| --- | --- |
-| nihao / nih / nh | 你好 |
-| women / wom / wm | 我们 |
-| wo | 我、我们、我的 |
-| haix | 还行 |
-| zhon / zhongg | 中国 |
-| zg / zgr | 中国 / 中国人 |
-| srf / wx | 输入法 / 微信 |
-| chongqing / yinhang | 重庆 / 银行 |
-| zhangsan / zhoujielun | 张三 / 周杰伦 |
-| wojintianqubeijing | 我今天去北京 |
-| jttqhh | 今天天气很好 |
-| woxiangheyibeikafei | 我想喝一杯咖啡 |
-
-- 全拼不带声调，ü 写成 v。简拼取每个音节的首字母，例如 zh 取 z。一个输入串最多 48 个字母。支持连续全拼、多词全拼组合和部分连续简拼。全拼与简拼任意混输、简拼中所有可能的断句、模糊音和自动纠错均不保证支持。
-- 同码时优先考虑全拼，例如 wan 的首选为「晚」，也可选简拼「我爱你」。横向滑动查看更多。点拼音原文或按回车提交原文。空格优先提交整串候选。
-- 「中 / 英」切换语言，Shift 切换大小写。长按退格连续删除，长按空格切换系统输入法。数字和符号页通过 123、#+=、ABC 切换。首页设置支持深浅色、音效、振动和高度。
-
-## 本地词库
-
-**英文自定义词**　在「键盘设置 → 本地词库」填入 2 至 32 个英文字母，拼音栏留空。词条保存到本机 SQLite，英文模式可用前缀查找。例如添加 OceanDesk 后输入 Oce，点选将追加 anDesk。已输入的字母不会被改写。中英文自定义词合计上限为 500 条。
-
-**中文自定义词**　输入 1 至 12 个汉字。如「青云社」读音可留空，添加后可用 qingyunshe 或 qys 检索。自动读音取单字首读音，遇到多音字可填写 chong qing 这样的分音节拼音。拼音不含声调，支持 ü / v。连续拼音必须能对应各字读音。最多 500 条，支持逐条删除和一键清空。自定义内容按用户要求保存在应用私有空间，请勿用来存密码或聊天内容。
-
-**中文词频学习**　默认关闭。开启后，成功点选词条或按空格接受词条时，累计其编号与次数。例：输入 hao，选「号」，再输入 hao 观察排序。关闭后暂停学习并忽略已有次数，再次开启恢复。清除学习词频会重置全部次数并保留自定义词；清空自定义词库会删除自定义词及关联次数，保留内置词和内置词计数。
-
-**隐私边界**　应用没有请求任何权限，服务声明的 BIND_INPUT_METHOD 限制绑定方。无广告、网络上传、统计 SDK、剪贴板访问、聊天内容读取、后台分析或输入历史记录。未提交的拼音仅存于内存，结束输入和更换编辑框时丢弃。密码框关闭拼音和学习，依赖目标应用正确标注类型。带 IME_FLAG_NO_PERSONALIZED_LEARNING 的编辑框不读写个人频次。动态组合的整句没有可学习编号。目标应用自行处理用户提交的内容。
-
-SQLite 私有库 lexicon.db 有两张业务表。frequency 只有 id 和 hits，不含输入串、时间、顺序或上下文。内置词编号可与内置词表对应，次数属于个人数据，并不匿名。custom 存主动添加的词和拼音。关闭应用备份，并通过 extraction_rules 排除数据库及偏好迁移。所有数据库写入由进程内串行线程完成。应用卸载将清除本地设置与词库。
-
-## 词库及检索实现
-
-- `tools/build_english.py` 使用 symspellpy 6.9.0 的英文频率表及项目词表 `tools/mobile_en.txt` 生成 english.bin。保留 2 至 32 个字符的英文词及部分缩写，结合对话常用度与频率排序。二分查找字典序前缀区间，大于 32 个匹配的区间预存前 12 个词的偏移量。其余区间最多检查 32 条。运行时由 Kotlin 读取 APK 内的二进制表，无需安装 Python 或下载词库。
-- 内置 86,719 个去重中文字词，含 6,764 个单字、79,955 个多字条目。多音读法分开计，共 89,144 条读音记录。覆盖日常交流、网络用语、人名、地名等。基础词频源自 jieba，结合原词库和人工整理的常用语、专名、多音字修正。分类来自词性及人工标记，存在交叉和歧义。
-- `tools/build_lexicon.py` 离线编译全拼、全拼前缀和首字母简拼。lexicon.bin 使用 NSK3 格式，包含 205,410 个节点、486,145 个索引引用。每个节点中正整数表示全拼，负整数表示首字母简拼，另以第 30 位标记全拼补全项。139,703 个前缀节点各保留最多 48 个高分补全项，共 317,045 项。这些引用只取自完整拼音的严格前缀，独立于简拼。Dictionary 直接读取二进制数组，按子节点二分定位，按需解码候选。自定义词另按首字母分组，避免每键查询 SQLite。
-- 全拼匹配、前缀补全、简拼、覆盖长度、基础对数词频及有上限的个人选词加权共同决定排名。连续输入使用动态规划分词，每个后缀保留三条不同路径，并以少量词类搭配规则修正同音字。无整串命中时，再允许最后一段补全未输完的拼音。长句、罕见专名和多义词仍可能出错，可分成短词逐次输入。
-- 内置词的稳定编号基于词形和全拼生成，正数用于内置词，负数引用本机自定义记录，零专用于临时组合。切换版本时不会把旧编号直接当作新词表的行号。
-- 词库来源和许可见 `app/src/main/assets/NOTICE.txt`。构建好的索引已在源码包中，普通 Android 构建和手机运行均不需要 Python。要更新原始词表，可使用 Python 3.11 在独立环境中执行以下命令，再重新编译 APK。
-
-```shell
-python -m pip install -r tools/requirements.txt
-python tools/build_lexicon.py
-python tools/build_english.py
+```bash
+git lfs install
+git clone https://github.com/UuUnuN/NoShareKeyboard.git
+cd NoShareKeyboard
+git lfs pull
+git lfs fsck
 ```
 
-## 构建与验证
-
-在 Android Studio 打开包含 settings.gradle.kts 的目录，选择 JDK 17 或 21，配置 SDK Platform 35、Build Tools 34.0.0。已使用 JBR 21、Gradle 8.9、AGP 8.7.3 和 Kotlin 2.1.0 验证。首次构建可能需要下载开发依赖。
+检查 `app/src/main/assets/wanxiang` 中的模型与索引是否完整，预期大小和 SHA-256 见 [manifest.txt](app/src/main/assets/wanxiang/manifest.txt)。若下载受限，请使用 Releases 中的完整源码包。
 
 ```powershell
+# Windows PowerShell
 .\gradlew.bat testPrototypeUnitTest lintPrototype assemblePrototype
 ```
 
-macOS / Linux 使用 `sh gradlew testPrototypeUnitTest lintPrototype assemblePrototype`。产物为 `app/build/outputs/apk/prototype/app-prototype.apk`。prototype 禁用调试，使用本机 Android 调试证书签名，仅供安装测试。源码包不含签名私钥。更换签名无法覆盖安装，卸载会删除用户数据。正式发布前请配置长期签名。
+```bash
+# Linux / macOS
+./gradlew testPrototypeUnitTest lintPrototype assemblePrototype
+```
 
-- 40 项单元测试覆盖 145,550 个不同英文前缀的排序与补全、英文大小写及退格、自定义词隔离，另含 15 个验收案例、83 组固定首选样例、学习开关、密码与禁学隔离、清除、拼音校验、分段和性能测试。基准在桌面 JVM 预热后测量 960 次检索，数据写入测试 XML。用例为开发回归集，不代表通用准确率或手机端到端延迟。
-- 本版在 Android 10 模拟器上验证从 v0.3.0 覆盖安装、英文首字母大写、退格、展开选词、单词补全、自定义英文词重启恢复与删除，以及切换中文后输入拼音。仅在模拟器短信草稿试打，未发送。Android Lint 无报告项，APK v2 签名验证通过。实体手机和微信未验证。
+产物位于 `app/build/outputs/apk/prototype/app-prototype.apk`。首次构建可能需要下载 Gradle 和编译依赖。普通构建无需重新编译词库或安装 NDK。
 
-[词库管理截图（v0.2.0）](docs/lexicon.png) · [全拼（v0.3.0）](docs/acceptance/nihao.png) · [简拼（v0.3.0）](docs/acceptance/nh.png)
+| 路径 | 内容 |
+| --- | --- |
+| [Kotlin 代码](app/src/main/java/com/noshare/keyboard) | 输入法服务、键盘、输入会话、词库、设置和备份 |
+| [原生桥接](app/src/main/cpp) · [预编译库](app/src/main/jniLibs) | librime 和 Octagram 的 JNI 接口 |
+| [本地资源](app/src/main/assets) | 拼音索引、语法模型、英文词表、额外布局及许可 |
+| [构建脚本](tools) · [引擎维护文档](docs/RIME.md) | 重新生成词表、模型配置和原生库 |
+| [测试代码](app/src/test/java/com/noshare/keyboard) | 拼音、英文、隐私隔离、布局和手势测试 |
+
+## 验证范围
+
+v0.5.0 通过 66 项 JVM 测试、Android Lint、APK 签名校验和 ZIP 对齐检查。在 Android 10 x86_64 模拟器的短信草稿中试打，未发送消息。实体手机、微信、QQ、第三方浏览器和游戏仍需验证。[逐项查看 229 条需求](docs/FEATURES.md)。
+
+## 来源与许可
+
+感谢 [Rime](https://github.com/rime/librime)、[万象拼音](https://github.com/amzxyz/rime-wanxiang)、[万象数据](https://github.com/amzxyz/rime-wanxiang-data) 和各词库维护者。万象 Pure 18.4.0 及简体语法模型的来源和改动见 [RIME-NOTICE](app/src/main/assets/RIME-NOTICE.txt)，其他资源见 [NOTICE](app/src/main/assets/NOTICE.txt) 和 [MODES-NOTICE](app/src/main/assets/MODES-NOTICE.txt)。
+
+第三方代码与数据分别适用各自许可。项目原创代码尚未指定统一的开源许可证。

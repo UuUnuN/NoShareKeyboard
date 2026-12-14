@@ -22,6 +22,7 @@ for line in source.read_text(encoding='utf8').splitlines():
 # Scale natural log frequencies to fixed point. Human preference floors correct
 # formal written-corpus bias in a phone keyboard, without collecting typing.
 words = {}
+syllable_map = {}
 fix = dict(还行='hai xing',还想='hai xiang',还得='hai dei',还在='hai zai',还需要='hai xu yao',
            还好吧='hai hao ba',长得='zhang de',长时间='chang shi jian',重新='chong xin',重复='chong fu',
            重庆='chong qing',重庆市='chong qing shi',银行='yin hang',
@@ -41,6 +42,7 @@ def put(w, score, group, py=None):
     short = ''.join(x[0] for x in py) if len(py)>1 else ''
     if (w,full) not in words or score>words[w,full][0]:
         words[w,full]=(round(score),short,group)
+        syllable_map[w,full]=py
 for w, f in counts.items():
     if len(w)<2 or f<16:continue
     group={'nr':'name','ns':'place','nrfg':'name','nrt':'name'}.get(tags[w],'common')
@@ -95,6 +97,11 @@ for word, alternatives in {'长大':['zhang da','chang da'], '音乐':['yin yue'
                            '还钱':['huan qian'], '重要':['zhong yao'], '重庆':['chong qing']}.items():
     for reading in alternatives:
         put(word,1440,'common',reading.split())
+
+if __name__ == '__main__' and '--modes' in __import__('sys').argv:
+    from modes import build
+    build(home, assets, words, syllable_map, counts)
+    raise SystemExit
 
 # Flat breadth-first trie. Children of a node are contiguous; a sentinel
 # supplies exclusive end offsets. IDs are stable across dictionary rebuilds.

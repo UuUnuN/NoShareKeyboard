@@ -1,0 +1,86 @@
+__build_info:
+  rime_version: 1.16.1
+  timestamps:
+    default: 1797234259
+    default.custom: 0
+    wanxiang_algebra: 1797234259
+    wanxiang_algebra.custom: 0
+    wanxiang_pure.custom: 0
+    wanxiang_pure.schema: 1797234259
+engine:
+  filters:
+    - uniquifier
+  processors:
+    - speller
+    - selector
+    - express_editor
+  segmentors:
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - script_translator
+grammar:
+  collocation_max_length: 6
+  collocation_min_length: 3
+  collocation_penalty: "-14"
+  language: "wanxiang-lts-zh-hans"
+  non_collocation_penalty: "-6"
+  rear_penalty: "-18"
+  weak_collocation_penalty: "-100"
+menu:
+  page_size: 9
+schema:
+  author:
+    - amzxyz
+  description: |
+    万象拼音纯净版，不含英文、反查、Lua适用于win7和fcitx4-rime！
+
+  name: "万象拼音Pure"
+  schema_id: wanxiang_pure
+  version: LTS
+speller:
+  algebra:
+    - "xform/Ⅰ//"
+    - "xform/^([a-z]+);/$1④;/"
+    - "xform/(ā|ē|ī|ō|ū|ǖ)([^;]*);/$1$2①;/"
+    - "xform/(á|é|í|ó|ú|ǘ|ń|ḿ)([^;]*);/$1$2②;/"
+    - "xform/(ǎ|ě|ǐ|ǒ|ǔ|ǚ|ň)([^;]*);/$1$2③;/"
+    - "xform/(à|è|ì|ò|ù|ǜ|ǹ)([^;]*);/$1$2④;/"
+    - "xform/m̄([^;]*);/m$1①;/"
+    - "xform/m̀([^;]*);/m$1④;/"
+    - "xlit/āáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜńňǹḿ/aaaaeeeeiiiioooouuuuvvvvvnnnm/"
+    - "xlit/①②③④/7890"
+    - "xform/^ng(\\d)/eng$1/"
+    - "xform/^n(\\d)/en$1/"
+    - "xform/^m(\\d)/me$1/"
+    - "xform/ⅲ//"
+    - "derive/^([a-z◯]+)\\d?;.*$/$1/"
+    - "derive/^([a-z◯]+)(\\d?);.*$/$1$2/"
+    - "derive|^([a-z◯]+)(\\d?);([a-z]).*$|$1/$3|"
+    - "derive|^([a-z◯]+)(\\d?);([a-z]).*$|$1$2/$3|"
+    - "derive|^([a-z◯]+)(\\d?);([a-z])([a-z]).*$|$1/$3$4|"
+    - "derive|^([a-z◯]+)(\\d?);([a-z])([a-z]).*$|$1$2/$3$4|"
+    - "derive|^([a-z◯]+)(\\d?);[^,]*,([a-z]).*$|$1/$3|"
+    - "derive|^([a-z◯]+)(\\d?);[^,]*,([a-z]).*$|$1$2/$3|"
+    - "derive|^([a-z◯]+)(\\d?);[^,]*,([a-z])([a-z]).*$|$1/$3$4|"
+    - "derive|^([a-z◯]+)(\\d?);[^,]*,([a-z])([a-z]).*$|$1$2/$3$4|"
+    - "erase/.*;.*/"
+    - "xform/◯/;/"
+    - "derive|^([a-z][a-z;])(\\d?)/([a-z])([a-z]?)$|$1$2\\u$3\\u$4|"
+    - "derive|^([a-z][a-z;])(\\d?)/([a-z])([a-z]?)$|$1\\u$3$2\\u$4|"
+    - "derive|^([a-z][a-z;])(\\d?)/([a-z])([a-z]?)$|$1\\u$3\\u$4$2|"
+    - "abbrev/^([a-z])[a-z]+$/$1/"
+    - "abbrev/^([zcs]h)[a-z]+$/$1/"
+  alphabet: "zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA7890;"
+  delimiter: " '"
+  initials: zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA
+translator:
+  contextual_suggestions: false
+  dictionary: wanxiang_pure
+  enable_completion: true
+  enable_encoder: false
+  enable_sentence: true
+  enable_user_dict: false
+  initial_quality: 3
+  max_homophones: 8
+  spelling_hints: 0
