@@ -172,7 +172,7 @@ class MainActivity : Page() {
         test.setOnFocusChangeListener { _, focused ->
             if (focused) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-        block(label("仅本地转换拼音，无网络权限。试打内容在离开页面后清空。", 13, p.muted))
+        block(label("试打区不学习词频，离开页面后清空。可在键盘设置中管理本地词库。", 13, p.muted))
         body.isFocusableInTouchMode = true
         body.requestFocus()
         update()
@@ -274,7 +274,14 @@ class SettingsActivity : Page() {
             })
         })
         block(label("下次打开键盘时生效。音效和振动也会遵循系统设置。", 14, p.muted))
-        block(label("隐私", 15, p.muted, true), 30)
+        block(row().apply {
+            background = pressable(p.card, 18)
+            setPadding(dp(18), dp(17), dp(18), dp(17))
+            addView(textArea("本地词库", "添加自定义词、管理学习词频"), LP(0, -2, 1f))
+            addView(icon(R.drawable.ic_right, p.muted), dp(20), dp(20))
+            setOnClickListener { startActivity(Intent(this@SettingsActivity, LexiconActivity::class.java)) }
+        }, 22)
+        block(label("隐私", 15, p.muted, true), 24)
         block(column().apply {
             background = rounded(p.card, 18)
             setPadding(dp(18), dp(18), dp(18), dp(20))
@@ -282,7 +289,7 @@ class SettingsActivity : Page() {
                 addView(icon(R.drawable.ic_shield, p.accent), dp(23), dp(23))
                 addView(label("  输入只属于你", 17, p.accent, true))
             })
-            addView(label("仅保存上方四项偏好。输入法不联网、不读取剪贴板、不记录输入内容。密码框关闭拼音候选。", 15, p.muted).apply {
+            addView(label("输入法不联网、不读取剪贴板。自定义词和可选的词频学习仅保存在本机。密码框关闭拼音候选和学习。", 15, p.muted).apply {
                 setPadding(0, dp(12), 0, 0)
                 setLineSpacing(dp(4).toFloat(), 1f)
             })

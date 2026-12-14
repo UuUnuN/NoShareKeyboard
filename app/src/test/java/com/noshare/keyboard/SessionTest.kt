@@ -6,7 +6,7 @@ import java.io.File
 
 class SessionTest {
     companion object {
-        private val dictionary = Dictionary(File("src/main/assets/pinyin.txt").reader())
+        private val dictionary = Dictionary(File("src/main/assets/lexicon.bin").inputStream())
     }
     private val s = Session(dictionary)
     private fun type(value: String) = value.map { s.letter(it.toString()) }.joinToString("")
@@ -40,8 +40,8 @@ class SessionTest {
     }
 
     @Test fun noCandidateOrLiteral() {
-        type("qqq")
-        assertEquals("qqq", s.flush())
+        type("vvvvv")
+        assertEquals("vvvvv", s.flush())
         type("nihao")
         assertEquals("nihao", s.flush(true))
     }

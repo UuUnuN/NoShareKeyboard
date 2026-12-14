@@ -207,6 +207,8 @@ class KeyboardView(
         strip.addView(scroller, -1, -1)
         val pad = context.dp(13)
         bar.addView(label(session.raw, 16, p.accent).apply {
+            maxWidth = resources.displayMetrics.widthPixels / 3
+            ellipsize = android.text.TextUtils.TruncateAt.START
             setPadding(pad, 0, pad, 0)
             background = context.pressable(p.soft, 12)
             bind { send("literal") }
@@ -214,7 +216,7 @@ class KeyboardView(
         val choices = session.choices
         var shown = 0
         fun more() {
-            val end = minOf(choices.size, shown + 16)
+            val end = minOf(choices.size, shown + 10)
             while (shown < end) {
                 val item = choices[shown++]
                 val primary = shown == 1

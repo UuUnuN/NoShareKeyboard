@@ -1,9 +1,19 @@
 package com.noshare.keyboard
 
 enum class Panel { LETTERS, NUMBERS, SYMBOLS }
-data class Candidate(val text: String, val consumed: Int)
 
-class Session(private val dictionary: Dictionary) {
+
+class Session(private var dictionary: Dictionary? = null) {
+    private var privateMode = false
+
+    fun attach(index: Dictionary) {
+        dictionary = index
+        update(raw)
+    }
+
+    fun learn(choice: Candidate) {
+        if (!privateMode && !password) dictionary?.personal?.selected(choice.id)
+    }
     var panel = Panel.LETTERS
         private set
     var chinese = true
@@ -17,7 +27,8 @@ class Session(private val dictionary: Dictionary) {
     var choices: List<Candidate> = emptyList()
         private set
 
-    fun start(secure: Boolean, numeric: Boolean, english: Boolean) {
+    fun start(secure: Boolean, numeric: Boolean, english: Boolean, noLearning: Boolean = false) {
+        privateMode = secure || noLearning
         clear()
         password = secure
         chinese = !(secure || numeric || english)
@@ -27,7 +38,7 @@ class Session(private val dictionary: Dictionary) {
 
     private fun update(input: String) {
         raw = input
-        choices = if (input.isEmpty()) emptyList() else dictionary.lookup(input)
+        choices = if (input.isEmpty()) emptyList() else dictionary?.lookup(input, privateMode).orEmpty()
     }
 
     fun clear() = update("")

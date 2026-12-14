@@ -10,12 +10,20 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 
 class NoShareIme : InputMethodService() {
-    private val session by lazy { Session(Dictionary(assets.open("pinyin.txt").reader())) }
+    private val session = Session()
     private var container: FrameLayout? = null
     private var keyboard: KeyboardView? = null
     private var preferChinese = true
     private var action = EditorInfo.IME_ACTION_NONE
     private var rememberLanguage = false
+
+    override fun onCreate() {
+        super.onCreate()
+        LocalLexicon.get(this).ready {
+            session.attach(it)
+            keyboard?.refreshStrip()
+        }
+    }
 
     override fun onEvaluateFullscreenMode() = false
 
@@ -49,7 +57,8 @@ class NoShareIme : InputMethodService() {
             (kind == InputType.TYPE_CLASS_TEXT && variant in listOf(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
                 InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI))
         rememberLanguage = !password && !numbers && !ascii
-        session.start(password, numbers, ascii || !preferChinese)
+        session.start(password, numbers, ascii || !preferChinese,
+            attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
         action = if (attribute.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0)
             EditorInfo.IME_ACTION_NONE else attribute.imeOptions and EditorInfo.IME_MASK_ACTION
     }
@@ -102,14 +111,20 @@ class NoShareIme : InputMethodService() {
     }
 
     private fun choose(candidate: Candidate) {
-        commit(session.select(candidate))
+        val text = session.select(candidate)
+        if (text.isNotEmpty() && currentInputConnection?.commitText(text, 1) == true)
+            session.learn(candidate)
         keyboard?.refreshStrip()
     }
 
     private fun handle(key: String) {
         when (key) {
             "delete" -> if (!session.backspace()) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-            "space" -> commit(if (session.raw.isEmpty()) " " else session.flush())
+            "space" -> {
+                val best = session.choices.firstOrNull { it.consumed == session.raw.length }
+                if (best != null) return choose(best)
+                commit(if (session.raw.isEmpty()) " " else session.flush(true))
+            }
             "enter" -> when {
                 session.raw.isNotEmpty() -> commit(session.flush(literal = true))
                 action in EditorInfo.IME_ACTION_GO..EditorInfo.IME_ACTION_PREVIOUS &&
